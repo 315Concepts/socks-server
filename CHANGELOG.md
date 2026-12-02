@@ -4,6 +4,49 @@ All notable changes to SOCKS are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-01
+
+Routine base image refresh, with minor version bump in `node` and `npm` and patches to some support packages. No source or behavioural changes.
+
+### Changed
+
+- Base image `node:26-alpine` re-pinned to a newer digest.
+- Node.js 26.13.1 → 26.14.0 (from the base image)
+- NPM 11.20.0 → 11.21.3 (from the base image)
+- The README stack-version table is updated to match.
+
+### Stack
+
+| Component  | Version |
+| ---------- | ------- |
+| Alpine     | 3.24.4  |
+| Node.js    | 26.14.0 |
+| npm        | 11.21.3 |
+| Express    | 5.3.0   |
+| TypeScript | 7.0.2   |
+
+
+## [2.3.1] - 2026-11-12
+
+Routine base image refresh, with patch version bump in `node` layer and patches to some support packages. No source or behavioural changes.
+
+### Changed
+
+- Base image `node:26-alpine` re-pinned to a newer digest.
+- Node.js 26.13.0 → 26.13.1 (from the base image)
+- The README stack-version table is updated to match.
+
+### Stack
+
+| Component  | Version |
+| ---------- | ------- |
+| Alpine     | 3.24.4  |
+| Node.js    | 26.13.1 |
+| npm        | 11.20.0 |
+| Express    | 5.3.0   |
+| TypeScript | 7.0.2   |
+
+
 ## [2.3.0] - 2026-11-02
 
 Routine base image refresh, with minor version bump in `node` layer and patches to some support packages. No source or behavioural changes.
