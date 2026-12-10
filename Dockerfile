@@ -3,7 +3,7 @@
 ##
 ## ---- build stage: install deps + compile TS -> JS ------------------------
 ##
-FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS build
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS build
 WORKDIR /app
 
 # Install exactly what the lockfile pins (dev deps included, for tsc/types).
@@ -20,7 +20,7 @@ RUN npm prune --omit=dev
 ##
 ## ---- runtime stage: minimal, non-root, read-only-friendly ----------------
 ##
-FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 
@@ -36,7 +36,8 @@ ENV PORT=8080 \
     STATIC_DIR=/app/public \
     TRUST_PROXY=false \
     CACHE_MAX_AGE=1h \
-    ALLOWED_ORIGINS=
+    ALLOWED_ORIGINS= \
+    SPA_MODE=false
 
 EXPOSE 8080
 

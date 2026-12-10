@@ -12,16 +12,16 @@ These are the versions we track. When one moves, this table moves.
 
 | Component  | Version   | Source                         | Notes                                         |
 | ---------- | --------- | ------------------------------ | --------------------------------------------- |
-| Alpine     | 3.24.4    | `node:26-alpine` base image    | Floating `alpine` tag from Node image         |
-| Node.js    | 26.14.0   | `node:26-alpine` base image    | Active LTS ("Lithium"), EOL 2029-04-30        |
+| Alpine     | 3.25.0    | `node:26-alpine` base image    | Floating `alpine` tag from Node image         |
+| Node.js    | 26.15.0   | `node:26-alpine` base image    | Active LTS ("Lithium"), EOL 2029-04-30        |
 | NPM        | 11.21.3   | `node:26-alpine` base image    |                                               |
 | Express    | 5.3.0     | `package.json` / lockfile      |                                               |
 | TypeScript | 7.0.2     | `package.json` (dev only)      | Build-time only; not in the runtime image     |
 
 Supporting runtime deps:
 - **compression**: 1.8.2
-- **express-rate-limit**: 8.7.5
-- **helmet**: 8.3.0
+- **express-rate-limit**: 8.7.6
+- **helmet**: 8.3.1
 - **ms**: 2.1.3
 
 ## Quick Start
@@ -111,6 +111,19 @@ All configuration is through environment variables.
 | `TRUST_PROXY`     | `false`       | Hop count (`1`) or comma-separated proxy IPs/subnets. `true` is rejected. See [Proxies](#proxies). |
 | `CACHE_MAX_AGE`   | `1h`          | `Cache-Control: max-age` for files, as an [`ms`](https://github.com/vercel/ms) string (`0`, `5m`, `1d`). |
 | `ALLOWED_ORIGINS` | *(empty)*     | Comma-separated exact origins allowed for CORS. Empty = no CORS headers. `*` is not supported. |
+| `SPA_MODE`        | `false`       | Serve the root `index.html` for client-side routes. See [SPA mode](#spa-mode). |
+
+### SPA mode
+
+With `SPA_MODE=true`, a request that matches no file gets the root `index.html` with a `200`, so client-side routes survive a reload or deep link. The server exits at startup if `index.html` is missing.
+
+The fallback only applies when all of these hold; everything else is still a 404:
+
+- **The method is `GET` or `HEAD`.**
+- **`Accept` names `text/html`,** as browser navigations do. Scripts, images and `fetch()` calls get a real 404. So does plain `curl`; test with `curl -H 'Accept: text/html'`.
+- **No segment starts with a dot,** so dotfiles and path traversal remain 404. Dots elsewhere are fine (`/users/jane.doe`).
+
+The root `index.html` is sent with `Cache-Control: no-cache` in this mode, so browsers pick up new deploys. Other files still use `CACHE_MAX_AGE`. Reference assets by absolute path (`/assets/app.js`); relative paths break on nested routes.
 
 ## Operations
 
@@ -144,6 +157,7 @@ The smoke test covers:
 - **Serving:** health check, index pages, the no-redirect behaviour, and a 404 for unknown paths.
 - **Blocked paths:** dotfiles and path traversal return 404 without leaking contents.
 - **Headers:** CSP, HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy` and rate-limit headers are present; `X-Powered-By` is absent.
+- **SPA mode:** app routes get `index.html`; non-HTML requests (including missing assets), dotfiles and traversal stay 404.
 - **Logging:** query strings are never logged, and each request logs exactly one line.
 - **Shutdown:** a stuck client is cut off by the app's own deadline, not killed by Docker; an idle shutdown exits 0 immediately.
 - **Proxies:** with `TRUST_PROXY=1`, spoofed `X-Forwarded-For` entries share one rate-limit bucket; `TRUST_PROXY=true` is refused at startup.
