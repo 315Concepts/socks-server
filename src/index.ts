@@ -9,6 +9,7 @@
  *   TRUST_PROXY       default false (hop count e.g. "1", or comma-separated proxy IPs/subnets; "true" is rejected)
  *   CACHE_MAX_AGE     default "1h"  (e.g. "0", "5m", "1d" — any `ms` string)
  *   ALLOWED_ORIGINS   default ""    (comma-separated; empty = same-origin only, no CORS headers sent)
+ *   SPA_MODE          default false (serve the root index.html for page navigations that match no file)
  */
 
 import path from "node:path";
@@ -34,6 +35,16 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
+const SPA_MODE = parseBool("SPA_MODE", process.env.SPA_MODE);
+const INDEX_FILE = path.join(STATIC_DIR, "index.html");
+
+function parseBool(name: string, raw = "false"): boolean {
+  const v = raw.trim().toLowerCase();
+  if (v === "true" || v === "1") return true;
+  if (v === "" || v === "false" || v === "0") return false;
+  console.error(`[fatal] ${name} must be true or false, got: ${raw}`);
+  process.exit(1);
+}
 
 // `true` would trust the left-most X-Forwarded-For entry, which the client controls —
 // letting anyone pick their own rate-limit key. Require an explicit hop count or proxy list.
@@ -53,6 +64,11 @@ function parseTrustProxy(raw = "false"): false | number | string[] {
 if (!fs.existsSync(STATIC_DIR) || !fs.statSync(STATIC_DIR).isDirectory()) {
   // Fail fast and loud — a static server with no directory to serve is a misconfiguration, not a runtime error.
   console.error(`[fatal] STATIC_DIR does not exist or is not a directory: ${STATIC_DIR}`);
+  process.exit(1);
+}
+
+if (SPA_MODE && !fs.statSync(INDEX_FILE, { throwIfNoEntry: false })?.isFile()) {
+  console.error(`[fatal] SPA_MODE requires an index.html in STATIC_DIR: ${INDEX_FILE}`);
   process.exit(1);
 }
 
@@ -142,11 +158,40 @@ app.use(
     index: "index.html",
     maxAge: CACHE_MAX_AGE,
     redirect: false,
-    setHeaders: (res) => {
+    setHeaders: (res, filePath) => {
       res.setHeader("X-Content-Type-Options", "nosniff");
+      // The app shell names the current hashed bundles; a stale copy breaks after a deploy.
+      if (SPA_MODE && filePath === INDEX_FILE) res.setHeader("Cache-Control", "no-cache");
     },
   }),
 );
+
+// SPA fallback: let client-side routes survive a reload or deep link.
+// express.static reports denied dotfiles and traversal as plain misses, so they land
+// here too and must be told apart from app routes — see isAppRoute.
+if (SPA_MODE) {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if ((req.method !== "GET" && req.method !== "HEAD") || !isAppRoute(req.path)) return next();
+    // The outcome now depends on Accept; keep shared caches from mixing the two.
+    res.vary("Accept");
+    // Page navigations name text/html; scripts, images and fetch() don't (a bare */* doesn't count).
+    if (!/\btext\/html\b/i.test(req.headers.accept ?? "")) return next();
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile("index.html", { root: STATIC_DIR });
+  });
+}
+
+// False for dotfiles, traversal and malformed encoding. Dots elsewhere are fine (`/users/jane.doe`).
+function isAppRoute(urlPath: string): boolean {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return false;
+  }
+  if (decoded.includes("\0")) return false;
+  return !decoded.split(/[\\/]/).some((s) => s.startsWith("."));
+}
 
 // 404 for anything that isn't a real static asset.
 // Already logged by the request logger above — no separate log line here.

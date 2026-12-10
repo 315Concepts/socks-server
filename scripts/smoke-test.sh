@@ -112,6 +112,25 @@ ELAPSED=$((SECONDS - T0))
 check "idle SIGTERM exits cleanly (code 0)" [ "$(docker inspect -f '{{.State.ExitCode}}' "$NAME")" = 0 ]
 check "idle SIGTERM is fast (took ${ELAPSED}s)" [ "$ELAPSED" -lt 3 ]
 
+# ---- SPA_MODE=true: app routes get index.html, everything else stays 404 -----
+echo "== SPA_MODE=true"
+start -e SPA_MODE=true
+
+nav() { curl -s -H 'Accept: text/html,*/*;q=0.8' --path-as-is "$@"; }
+nav_status() { nav -o /dev/null -w '%{http_code}' "$URL$1"; }
+check "app route serves index.html" grep -q smoke <<<"$(nav "$URL/users/42")"
+check "app route is 200" [ "$(nav_status /users/42)" = 200 ]
+check "app route is not cached" grep -qi '^cache-control: no-cache' <<<"$(nav -I "$URL/users/42")"
+check "/ is not cached" grep -qi '^cache-control: no-cache' <<<"$(nav -I "$URL/")"
+check "real files still win" grep -q sub <<<"$(nav "$URL/sub/")"
+check "dotted app route is 200" [ "$(nav_status /users/jane.doe)" = 200 ]
+check "missing asset (Accept: */*) is 404" [ "$(status /assets/app.js)" = 404 ]
+check "non-HTML request (Accept: */*) is 404" [ "$(status /users/42)" = 404 ]
+check "POST is 404" [ "$(nav -X POST -o /dev/null -w '%{http_code}' "$URL/users/42")" = 404 ]
+for p in /.env /.git/config /../etc/passwd /%2e%2e/etc/passwd /%2e%2e%2fetc%2fpasswd /%2eenv /%zz /%00; do
+  check "$p is not given the fallback" [ "$(nav_status "$p")" = 404 ]
+done
+
 # ---- TRUST_PROXY=true must be refused at startup ----------------------------
 echo "== TRUST_PROXY=true"
 docker rm -f "$NAME" >/dev/null 2>&1

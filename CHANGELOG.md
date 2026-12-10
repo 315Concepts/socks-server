@@ -4,6 +4,37 @@ All notable changes to SOCKS are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-10
+
+Adds an opt-in SPA mode, alongside a base image refresh with minor version bumps in `alpine` and `node` and patches to some support packages. Default behaviour is unchanged.
+
+### Added
+
+- `SPA_MODE` environment variable (default `false`). When `true`, page navigations that match no file get the root `index.html` with a `200`, so client-side routes survive a reload or deep link. Non-HTML requests and path traversal still return 404.
+- In SPA mode, the root `index.html` is sent with `Cache-Control: no-cache`, and the server exits at startup if that file is missing.
+- Smoke tests covering SPA mode.
+
+### Changed
+
+- Base image `node:26-alpine` re-pinned to a newer digest.
+- Alpine 3.24.4 → 3.25.0 (from the base image)
+- Node.js 26.14.0 → 26.15.0 (from the base image)
+- `express-rate-limit` 8.7.5 → 8.7.6
+- `helmet` 8.3.0 → 8.3.1
+- `@types/node` 26.6.11 → 26.6.12 (dev only)
+- The README stack-version table is updated to match.
+
+### Stack
+
+| Component  | Version |
+| ---------- | ------- |
+| Alpine     | 3.25.0  |
+| Node.js    | 26.15.0 |
+| npm        | 11.21.3 |
+| Express    | 5.3.0   |
+| TypeScript | 7.0.2   |
+
+
 ## [2.4.0] - 2026-12-01
 
 Routine base image refresh, with minor version bump in `node` and `npm` and patches to some support packages. No source or behavioural changes.
